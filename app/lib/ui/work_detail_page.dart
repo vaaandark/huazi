@@ -46,6 +46,15 @@ class _WorkDetailPageState extends State<WorkDetailPage> {
     super.dispose();
   }
 
+  void _goTo(int index) {
+    if (index < 0 || index >= _images.length) return;
+    _pageController.animateToPage(
+      index,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOut,
+    );
+  }
+
   void _go(int delta) {
     final next = _page + delta;
     if (next < 0 || next >= _images.length) return;
@@ -154,6 +163,11 @@ class _WorkDetailPageState extends State<WorkDetailPage> {
                   bindings: {
                     const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _go(-1),
                     const SingleActivator(LogicalKeyboardKey.arrowRight): () => _go(1),
+                    const SingleActivator(LogicalKeyboardKey.pageUp): () => _go(-10),
+                    const SingleActivator(LogicalKeyboardKey.pageDown): () => _go(10),
+                    const SingleActivator(LogicalKeyboardKey.home): () => _goTo(0),
+                    const SingleActivator(LogicalKeyboardKey.end): () =>
+                        _goTo(_images.length - 1),
                   },
                   child: Focus(
                     autofocus: true,
@@ -192,15 +206,21 @@ class _WorkDetailPageState extends State<WorkDetailPage> {
                     Positioned(
                       right: 12,
                       bottom: 12,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.55),
+                      child: Material(
+                        color: Colors.black.withValues(alpha: 0.55),
+                        borderRadius: BorderRadius.circular(12),
+                        child: InkWell(
                           borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          '${_page + 1} / ${_images.length}',
-                          style: const TextStyle(color: Colors.white, fontSize: 12),
+                          onTap: _jumpDialog,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 4),
+                            child: Text(
+                              '${_page + 1} / ${_images.length}',
+                              style: const TextStyle(
+                                  color: Colors.white, fontSize: 12),
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -211,10 +231,32 @@ class _WorkDetailPageState extends State<WorkDetailPage> {
               );
             },
           ),
+          if (_images.length > 1)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Slider(
+                      value: _page.toDouble(),
+                      min: 0,
+                      max: (_images.length - 1).toDouble(),
+                      divisions: _images.length > 1 ? _images.length - 1 : null,
+                      label: '${_page + 1}',
+                      onChanged: (v) => _goTo(v.round()),
+                    ),
+                  ),
+                  Text(
+                    '${_page + 1}/${_images.length}',
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
+                ],
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Text(
-              '左右拖动 / ← → 键翻页 · 轻点看高清原图（需联网）',
+              '左右拖动 / ← → 翻页 · Home/End 首尾 · 点页码跳转 · 轻点看高清原图',
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
@@ -227,8 +269,30 @@ class _WorkDetailPageState extends State<WorkDetailPage> {
 
   Widget _pageImage(BuildContext context, WorkImage img) {
     final asset = img.assetPath;
+    final scheme = Theme.of(context).colorScheme;
     final child = asset == null
-        ? const Center(child: Icon(Icons.broken_image_outlined))
+        ? Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.image_outlined, size: 40, color: scheme.outline),
+                const SizedBox(height: 10),
+                Text(
+                  '第 ${img.seq} 页 · 未缓存缩略图',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '点一下看高清原图',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: scheme.outline,
+                      ),
+                ),
+              ],
+            ),
+          )
         : Image.asset(asset, fit: BoxFit.contain);
     return GestureDetector(
       onTap: img.remote == null ? null : () => _openFull(context, img),
@@ -241,6 +305,36 @@ class _WorkDetailPageState extends State<WorkDetailPage> {
         child: child,
       ),
     );
+  }
+
+  Future<void> _jumpDialog() async {
+    final controller = TextEditingController(text: '${_page + 1}');
+    final n = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('跳到第几页'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(
+            suffixText: '/ ${_images.length}',
+            border: const OutlineInputBorder(),
+          ),
+          onSubmitted: (v) =>
+              Navigator.pop(ctx, int.tryParse(v.trim())),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
+          FilledButton(
+            onPressed: () =>
+                Navigator.pop(ctx, int.tryParse(controller.text.trim())),
+            child: const Text('跳转'),
+          ),
+        ],
+      ),
+    );
+    if (n != null && n >= 1 && n <= _images.length) _goTo(n - 1);
   }
 
   Widget _navButton(IconData icon, VoidCallback onTap) {

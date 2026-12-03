@@ -15,6 +15,7 @@ class WorksheetPreview extends StatefulWidget {
     this.rows = 12,
     this.vertical = false,
     this.guideLine = false,
+    this.captureKey,
   });
 
   final String text;
@@ -25,6 +26,7 @@ class WorksheetPreview extends StatefulWidget {
   final int rows;
   final bool vertical;
   final bool guideLine;
+  final GlobalKey? captureKey;
 
   @override
   State<WorksheetPreview> createState() => _WorksheetPreviewState();
@@ -83,7 +85,9 @@ class _WorksheetPreviewState extends State<WorksheetPreview> {
             final sheetH = sheetW * 297 / 210;
             final cellW = (sheetW - 20) / widget.cols;
             return Center(
-              child: Container(
+              child: RepaintBoundary(
+                key: widget.captureKey,
+                child: Container(
                 width: sheetW,
                 height: sheetH,
                 padding: const EdgeInsets.all(10),
@@ -138,7 +142,8 @@ class _WorksheetPreviewState extends State<WorksheetPreview> {
                               ),
                             ),
                         ],
-                      ),
+                        ),
+                ),
               ),
             );
           },

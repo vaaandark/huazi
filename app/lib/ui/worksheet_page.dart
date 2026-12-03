@@ -1,4 +1,7 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../pdf/worksheet_pdf.dart';
 import '../data/user_font.dart';
@@ -29,6 +32,7 @@ class _WorksheetPageState extends State<WorksheetPage> {
   double _trace = 0.28;
   String _font = 'assets/fonts/wenkai.ttf';
   bool _busy = false;
+  final GlobalKey _previewKey = GlobalKey();
   int _mode = 0; // 0 横排 / 1 竖排 / 2 字帖
   bool _sheetVertical = false;
   bool _guideLine = false;
@@ -297,14 +301,15 @@ class _WorksheetPageState extends State<WorksheetPage> {
         const SizedBox(height: 8),
         if (_mode == 2)
           WorksheetPreview(
-            text: _text.text,
-            grid: _grid,
-            traceAlpha: _trace,
-            fontFamily: _familyName,
-            vertical: _sheetVertical,
-            guideLine: _guideLine,
+              text: _text.text,
+              grid: _grid,
+              traceAlpha: _trace,
+              fontFamily: _familyName,
+              vertical: _sheetVertical,
+              guideLine: _guideLine,
             cols: _cols,
             rows: _rows,
+            captureKey: _previewKey,
           )
         else
           TextPreview(
@@ -325,6 +330,14 @@ class _WorksheetPageState extends State<WorksheetPage> {
               : const Icon(Icons.picture_as_pdf),
           label: Text(_busy ? '生成中…' : '生成 A4 字帖 PDF'),
         ),
+        if (_mode == 2) ...[
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: _busy ? null : _savePreviewPng,
+            icon: const Icon(Icons.image_outlined, size: 18),
+            label: const Text('保存预览为图片'),
+          ),
+        ],
         const SizedBox(height: 10),
         Text(
           '生成后可直接下载/保存，用阅读器打开打印。',
@@ -334,6 +347,30 @@ class _WorksheetPageState extends State<WorksheetPage> {
         ),
       ],
     );
+  }
+
+
+  Future<void> _savePreviewPng() async {
+    try {
+      final boundary = _previewKey.currentContext?.findRenderObject()
+          as RenderRepaintBoundary?;
+      if (boundary == null) return;
+      final image = await boundary.toImage(pixelRatio: 3);
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (data == null) return;
+      final now = DateTime.now();
+      final name =
+          '字帖-${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}-'
+          '${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}.png';
+      final result = await saveFile(data.buffer.asUint8List(), name);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(result)));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('保存失败：$e')));
+    }
   }
 
   String get _familyName => _font == 'user'
