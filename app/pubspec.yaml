@@ -1,7 +1,7 @@
 name: huazi
 description: "离线中文书法练习工具：碑帖、字形、字帖"
 publish_to: 'none'
-version: 0.11.0+12
+version: 0.12.0+13
 
 environment:
   sdk: ^3.14.0
@@ -20,6 +20,7 @@ dependencies:
   web: ^1.1.2
   file_selector: ^1.1.0
   package_info_plus: ^10.2.2
+  cached_network_image: ^4.1.1
 
 dev_dependencies:
   flutter_test:

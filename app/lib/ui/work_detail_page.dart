@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart';
 
 import '../data/models.dart';
@@ -256,7 +257,7 @@ class _WorkDetailPageState extends State<WorkDetailPage> {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Text(
-              '左右拖动 / ← → 翻页 · Home/End 首尾 · 点页码跳转 · 轻点看高清原图',
+              '左右拖动 / ← → 翻页 · 点页码跳转 · 未缓存的页会自动联网加载 · 轻点看高清原图',
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
@@ -270,15 +271,44 @@ class _WorkDetailPageState extends State<WorkDetailPage> {
   Widget _pageImage(BuildContext context, WorkImage img) {
     final asset = img.assetPath;
     final scheme = Theme.of(context).colorScheme;
-    final child = asset == null
-        ? Center(
+    final child = asset != null
+        ? Image.asset(asset, fit: BoxFit.contain)
+        : img.remote == null
+            ? Center(
+                child: Text('暂无图片',
+                    style: TextStyle(color: scheme.onSurfaceVariant)),
+              )
+            : CachedNetworkImage(
+                imageUrl: img.remote!,
+                fit: BoxFit.contain,
+                fadeInDuration: const Duration(milliseconds: 150),
+                placeholder: (context, url) => Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        '正在加载第 ${img.seq} 页…',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                      ),
+                    ],
+                  ),
+                ),
+                errorWidget: (context, url, error) => Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(Icons.image_outlined, size: 40, color: scheme.outline),
                 const SizedBox(height: 10),
                 Text(
-                  '第 ${img.seq} 页 · 未缓存缩略图',
+                  '第 ${img.seq} 页 · 加载失败',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
@@ -292,8 +322,8 @@ class _WorkDetailPageState extends State<WorkDetailPage> {
                 ),
               ],
             ),
-          )
-        : Image.asset(asset, fit: BoxFit.contain);
+                ),
+              );
     return GestureDetector(
       onTap: img.remote == null ? null : () => _openFull(context, img),
       child: InteractiveViewer(
